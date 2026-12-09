@@ -97,7 +97,7 @@ object WidgetRenderer {
     fun buildStyled(ctx: Context, id: Int, s: ClockSettings, wDp: Float, hDp: Float): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.styled_widget)
         val now = System.currentTimeMillis()
-        val bmp = StyledRenderer.render(ctx, s, wDp, hDp, now, null, (now % 600_000L) / 1000f, isNight(ctx))
+        val bmp = StyledRenderer.render(ctx, s, wDp, hDp, now, null, (now % 600_000L) / 1000f, isNight(ctx), maxPixels = 300_000)
         rv.setImageViewBitmap(R.id.frame, bmp)
         applyTapAndGear(ctx, rv, id, s)
         return rv

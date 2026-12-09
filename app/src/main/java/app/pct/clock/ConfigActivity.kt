@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -591,6 +592,29 @@ private fun AppTab(
     mode: AppThemeMode, accent: AppAccent,
     onMode: (AppThemeMode) -> Unit, onAccent: (AppAccent) -> Unit,
 ) {
+    Section("Keep the clock running") {
+        val ctx = LocalContext.current
+        var allowed by remember { mutableStateOf(isBatteryUnrestricted(ctx)) }
+        Text(
+            if (allowed) "Battery optimization is off for 2%Clock, so Android won't pause or stop the clock."
+            else "Some phones pause or stop background apps, which freezes the clock. Allow 2%Clock to run in the background.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (!allowed) {
+            Button(onClick = {
+                runCatching {
+                    ctx.startActivity(
+                        Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                            .setData(android.net.Uri.parse("package:" + ctx.packageName)),
+                    )
+                }.onFailure {
+                    runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                }
+                allowed = isBatteryUnrestricted(ctx)
+            }) { Text("Allow background running") }
+            TextButton(onClick = { allowed = isBatteryUnrestricted(ctx) }) { Text("I've allowed it — refresh") }
+        }
+    }
     Section("Settings screen theme") {
         ChipRow(AppThemeMode.entries, mode, { it.label }) { onMode(it) }
     }
@@ -757,3 +781,6 @@ private fun ColorPicker(label: String, color: Int, onChange: (Int) -> Unit) {
         )
     }
 }
+
+private fun isBatteryUnrestricted(ctx: android.content.Context): Boolean =
+    ctx.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) ?: false

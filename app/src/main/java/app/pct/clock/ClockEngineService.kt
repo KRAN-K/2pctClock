@@ -30,7 +30,10 @@ import kotlin.math.min
  */
 class ClockEngineService : Service() {
 
-    private class WState(var text: String = "", var prev: String = "", var animStart: Long = 0L, var full: Boolean = false)
+    private class WState(
+        var text: String = "", var prev: String = "", var animStart: Long = 0L, var full: Boolean = false,
+        var wasAnimating: Boolean = false, var frames: Int = 0,
+    )
 
     private val handler = Handler(Looper.getMainLooper())
     private val states = HashMap<Int, WState>()
@@ -178,12 +181,30 @@ class ClockEngineService : Service() {
             val dur = s.animation.durationMs
             val since = now - st.animStart
             val animating = st.animStart > 0 && since < dur
-            if (same && !animating && !s.animatedStyle() && st.full) {
+            val settle = st.wasAnimating && !animating // the final, settled frame after an effect ends
+            st.wasAnimating = animating
+            if (same && !animating && !s.animatedStyle() && st.full && !settle) {
                 // nothing changed on screen since the last frame: skip the expensive redraw
                 delay = min(delay, if (secondsShown) msToNext(1000L, now) else msToNext(60_000L, now))
                 continue
             }
             val anim = if (animating) AnimFrame(st.prev, since / dur.toFloat()) else null
+
+            // Quiet updates (minute / seconds ticks) are sent as complete updates: nothing can get merged
+            // wrongly or go stale. Only fast animation frames use the lighter partial update, with a full
+            // refresh every so often.
+            st.frames++
+            if ((!animating && !s.animatedStyle()) || st.frames % 40 == 0) {
+                WidgetRenderer.render(this, mgr, id)
+                st.full = true
+                delay = min(delay, when {
+                    animating -> 60L
+                    s.animatedStyle() -> 130L
+                    secondsShown -> msToNext(1000L, now)
+                    else -> msToNext(60_000L, now)
+                })
+                continue
+            }
 
             val opts = mgr.getAppWidgetOptions(id)
             val wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250).toFloat()
