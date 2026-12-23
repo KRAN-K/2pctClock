@@ -9,5 +9,6 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         WidgetRenderer.updateAll(context)
         ClockEngineService.sync(context)
+        Ticker.schedule(context)
     }
 }

@@ -11,6 +11,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { WidgetRenderer.render(context, appWidgetManager, it) }
         ClockEngineService.sync(context)
+        Ticker.schedule(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -27,7 +28,12 @@ class ClockWidgetProvider : AppWidgetProvider() {
         SettingsStore.delete(context, appWidgetIds)
     }
 
+    override fun onEnabled(context: Context) {
+        Ticker.schedule(context)
+    }
+
     override fun onDisabled(context: Context) {
+        Ticker.cancel(context)
         context.stopService(Intent(context, ClockEngineService::class.java))
     }
 
@@ -35,6 +41,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             AppWidgetManager.ACTION_APPWIDGET_UPDATE -> Unit // handled by onUpdate
+            Ticker.ACTION_TICK -> Ticker.onTick(context)
             ClockEngineService.ACTION_WATCHDOG -> {
                 val interactive = context.getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: false
                 val stale = System.currentTimeMillis() - ClockEngineService.lastFrameAt > 5_000L
